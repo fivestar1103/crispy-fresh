@@ -28,7 +28,7 @@ export const ADDONS: MenuItem[] = [
   { name: '참치', price: 6000, calories: 74 },
 ]
 
-export const NAME_PRESETS = ['오성환', '윤지석', '우상범']
+export const NAME_PRESETS = ['hwany', 'cayde', 'wuramasa']
 
 export function calcOrderDetail(order: Order, isTakeout: boolean): OrderDetail {
   const menu = MENU[order.menuIndex]
