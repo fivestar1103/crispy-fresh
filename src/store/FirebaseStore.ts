@@ -49,6 +49,14 @@ class FirebaseStore {
     await deleteDoc(doc(db, 'rooms', roomId, 'orders', orderId))
   }
 
+  async updateOrder(
+    roomId: string,
+    orderId: string,
+    patch: { name: string; menuIndex: number; addonIndices: number[] }
+  ): Promise<void> {
+    await updateDoc(doc(db, 'rooms', roomId, 'orders', orderId), patch)
+  }
+
   async setTakeout(roomId: string, isTakeout: boolean): Promise<void> {
     await updateDoc(doc(db, 'rooms', roomId), { isTakeout })
   }

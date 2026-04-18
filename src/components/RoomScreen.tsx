@@ -14,6 +14,7 @@ interface Props {
 export default function RoomScreen({ roomId, onLeave }: Props) {
   const [data, setData] = useState<RoomData | null>(null)
   const [showModal, setShowModal] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
 
   useEffect(() => {
     store.subscribe(roomId, setData)
@@ -31,20 +32,39 @@ export default function RoomScreen({ roomId, onLeave }: Props) {
   const { isTakeout, orders } = data
   const details = orders.map((o) => calcOrderDetail(o, isTakeout))
   const totalPrice = details.reduce((s, d) => s + d.price, 0)
+  const totalProtein = details.reduce((s, d) => s + d.protein, 0)
 
   const handleToggle = (val: boolean) => {
     store.setTakeout(roomId, val)
   }
 
-  const handleAddOrder = (name: string, menuIndex: number, addonIndices: number[]) => {
-    store.addOrder(roomId, { name, menuIndex, addonIndices, createdAt: Date.now() })
+  const handleSubmitOrder = (name: string, menuIndex: number, addonIndices: number[]) => {
+    if (editingId) {
+      store.updateOrder(roomId, editingId, { name, menuIndex, addonIndices })
+      toast(`${name} 수정됨`)
+    } else {
+      store.addOrder(roomId, { name, menuIndex, addonIndices, createdAt: Date.now() })
+      toast(`${name} 추가됨`)
+    }
     setShowModal(false)
-    toast(`${name} 추가됨`)
+    setEditingId(null)
   }
 
   const handleRemove = (orderId: string) => {
     store.removeOrder(roomId, orderId)
   }
+
+  const handleEdit = (orderId: string) => {
+    setEditingId(orderId)
+    setShowModal(true)
+  }
+
+  const handleCloseModal = () => {
+    setShowModal(false)
+    setEditingId(null)
+  }
+
+  const editingOrder = editingId ? orders.find((o) => o.id === editingId) : undefined
 
   const handleShare = async () => {
     const url = window.location.origin + window.location.pathname + '#' + roomId
@@ -62,9 +82,9 @@ export default function RoomScreen({ roomId, onLeave }: Props) {
     const label = isTakeout ? '포장주문' : '매장주문'
     const lines = details.map(
       (d, i) =>
-        `${i + 1}. ${d.name} - ${d.menuName}${d.addonNames.length ? ' + ' + d.addonNames.join(', ') : ''} (${formatPrice(d.price)} / ${d.calories}kcal)`
+        `${i + 1}. ${d.name} - ${d.menuName}${d.addonNames.length ? ' + ' + d.addonNames.join(', ') : ''} (${formatPrice(d.price)} / ${d.calories}kcal / P ${d.protein}g)`
     )
-    const text = `[크리스피프레시 ${label}]\n${lines.join('\n')}\n\n총 ${orders.length}건 | 합계: ${formatPrice(totalPrice)}`
+    const text = `[크리스피프레시 ${label}]\n${lines.join('\n')}\n\n총 ${orders.length}건 | 합계: ${formatPrice(totalPrice)} | 단백질 ${totalProtein}g`
     await navigator.clipboard.writeText(text)
     toast('요약 복사됨')
   }
@@ -119,7 +139,8 @@ export default function RoomScreen({ roomId, onLeave }: Props) {
               return (
                 <div
                   key={order.id}
-                  className="bg-white rounded-lg p-4 shadow-sm animate-slide-in"
+                  onClick={() => handleEdit(order.id)}
+                  className="bg-white rounded-lg p-4 shadow-sm animate-slide-in cursor-pointer hover:bg-neutral-50 transition-colors"
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex-1 min-w-0">
@@ -132,7 +153,10 @@ export default function RoomScreen({ roomId, onLeave }: Props) {
                       )}
                     </div>
                     <button
-                      onClick={() => handleRemove(order.id)}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        handleRemove(order.id)
+                      }}
                       className="text-neutral-300 hover:text-red-500 transition-colors ml-2 p-1"
                     >
                       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
@@ -142,7 +166,9 @@ export default function RoomScreen({ roomId, onLeave }: Props) {
                     </button>
                   </div>
                   <div className="border-t border-neutral-100 mt-3 pt-2 flex items-center justify-between">
-                    <span className="text-xs text-neutral-400 tabular-nums">{d.calories}kcal</span>
+                    <span className="text-xs text-neutral-400 tabular-nums">
+                      {d.calories}kcal · P {d.protein}g
+                    </span>
                     <span className="text-sm font-medium text-emerald-700 tabular-nums">
                       {formatPrice(d.price)}
                     </span>
@@ -159,7 +185,7 @@ export default function RoomScreen({ roomId, onLeave }: Props) {
         <div className="max-w-lg mx-auto px-4 py-3">
           <div className="flex items-center justify-between mb-3">
             <span className="text-sm text-neutral-500">
-              {orders.length}건
+              {orders.length}건 · 단백질 {totalProtein}g
             </span>
             <span className="text-sm font-semibold text-neutral-900 tabular-nums">
               합계 {formatPrice(totalPrice)}
@@ -187,8 +213,17 @@ export default function RoomScreen({ roomId, onLeave }: Props) {
       {showModal && (
         <OrderModal
           isTakeout={isTakeout}
-          onSubmit={handleAddOrder}
-          onClose={() => setShowModal(false)}
+          initial={
+            editingOrder
+              ? {
+                  name: editingOrder.name,
+                  menuIndex: editingOrder.menuIndex,
+                  addonIndices: editingOrder.addonIndices,
+                }
+              : undefined
+          }
+          onSubmit={handleSubmitOrder}
+          onClose={handleCloseModal}
         />
       )}
     </div>

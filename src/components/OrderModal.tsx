@@ -4,16 +4,20 @@ import { formatPrice } from '../utils/format'
 
 interface Props {
   isTakeout: boolean
+  initial?: { name: string; menuIndex: number; addonIndices: number[] }
   onSubmit: (name: string, menuIndex: number, addonIndices: number[]) => void
   onClose: () => void
 }
 
 const LAST_NAME_KEY = 'crispy_last_name'
 
-export default function OrderModal({ isTakeout, onSubmit, onClose }: Props) {
-  const [name, setName] = useState(() => localStorage.getItem(LAST_NAME_KEY) ?? '')
-  const [menuIndex, setMenuIndex] = useState<number | null>(null)
-  const [addonIndices, setAddonIndices] = useState<number[]>([])
+export default function OrderModal({ isTakeout, initial, onSubmit, onClose }: Props) {
+  const isEdit = initial !== undefined
+  const [name, setName] = useState(() => initial?.name ?? localStorage.getItem(LAST_NAME_KEY) ?? '')
+  const [menuIndex, setMenuIndex] = useState<number | null>(initial?.menuIndex ?? null)
+  const [addonIndices, setAddonIndices] = useState<number[]>(initial?.addonIndices ?? [])
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null)
+  const [mousePos, setMousePos] = useState({ x: 0, y: 0 })
 
   // Lock body scroll
   useEffect(() => {
@@ -39,6 +43,8 @@ export default function OrderModal({ isTakeout, onSubmit, onClose }: Props) {
     (menuIndex !== null ? MENU[menuIndex].calories : 0) +
     addonIndices.reduce((s, i) => s + ADDONS[i].calories, 0)
 
+  const totalProtein = menuIndex !== null ? MENU[menuIndex].protein ?? 0 : 0
+
   const canSubmit = name.trim() !== '' && menuIndex !== null
 
   const handleSubmit = () => {
@@ -47,16 +53,29 @@ export default function OrderModal({ isTakeout, onSubmit, onClose }: Props) {
     onSubmit(name.trim(), menuIndex, addonIndices)
   }
 
+  const hoverImage = hoverIndex !== null ? MENU[hoverIndex].image : ''
+  const previewSize = 192
+  const previewLeft = Math.min(mousePos.x + 16, window.innerWidth - previewSize - 8)
+  const previewTop = Math.min(mousePos.y + 16, window.innerHeight - previewSize - 8)
+
   return (
     <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center">
       <div className="absolute inset-0 bg-black/30" onClick={onClose} />
+      {hoverImage && (
+        <img
+          src={hoverImage}
+          alt=""
+          className="hidden sm:block fixed z-50 pointer-events-none rounded-lg shadow-2xl ring-1 ring-black/10 bg-white object-cover"
+          style={{ left: previewLeft, top: previewTop, width: previewSize, height: previewSize }}
+        />
+      )}
       <div className="relative w-full sm:max-w-lg bg-white sm:rounded-xl max-h-dvh sm:max-h-[90vh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-neutral-100 shrink-0">
           <button onClick={onClose} className="text-sm text-neutral-500">
             취소
           </button>
-          <span className="text-sm font-semibold text-neutral-900">주문 추가</span>
+          <span className="text-sm font-semibold text-neutral-900">{isEdit ? '주문 수정' : '주문 추가'}</span>
           <div className="w-8" />
         </div>
 
@@ -104,6 +123,9 @@ export default function OrderModal({ isTakeout, onSubmit, onClose }: Props) {
                   <button
                     key={i}
                     onClick={() => toggleMenu(i)}
+                    onMouseEnter={() => setHoverIndex(i)}
+                    onMouseLeave={() => setHoverIndex(null)}
+                    onMouseMove={(e) => setMousePos({ x: e.clientX, y: e.clientY })}
                     className={`w-full flex items-center justify-between px-3 py-2.5 text-left transition-colors ${
                       selected ? 'bg-emerald-50' : ''
                     }`}
@@ -125,6 +147,15 @@ export default function OrderModal({ isTakeout, onSubmit, onClose }: Props) {
                       >
                         {item.calories}kcal
                       </span>
+                      {item.protein !== undefined && (
+                        <span
+                          className={`text-xs tabular-nums ${
+                            selected ? 'text-emerald-700' : 'text-neutral-400'
+                          }`}
+                        >
+                          P {item.protein}g
+                        </span>
+                      )}
                       <span
                         className={`text-sm font-medium tabular-nums ${
                           selected ? 'text-emerald-700' : 'text-neutral-400'
@@ -171,7 +202,7 @@ export default function OrderModal({ isTakeout, onSubmit, onClose }: Props) {
           <div className="flex items-center justify-between mb-3 text-sm">
             <span className="text-neutral-500">합계</span>
             <span className="font-semibold tabular-nums text-emerald-700">
-              {formatPrice(totalPrice)} / {totalCal}kcal
+              {formatPrice(totalPrice)} / {totalCal}kcal / P {totalProtein}g
             </span>
           </div>
           <button
@@ -179,7 +210,7 @@ export default function OrderModal({ isTakeout, onSubmit, onClose }: Props) {
             disabled={!canSubmit}
             className="w-full py-3 rounded-lg text-sm font-semibold transition-colors bg-emerald-600 hover:bg-emerald-700 text-white disabled:bg-neutral-100 disabled:text-neutral-300"
           >
-            주문 추가
+            {isEdit ? '저장' : '주문 추가'}
           </button>
         </div>
       </div>

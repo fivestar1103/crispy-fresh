@@ -2,6 +2,8 @@ export interface MenuItem {
   name: string
   price: number
   calories: number
+  protein?: number
+  image?: string
 }
 
 export interface Order {
@@ -23,4 +25,5 @@ export interface OrderDetail {
   addonNames: string[]
   price: number
   calories: number
+  protein: number
 }
